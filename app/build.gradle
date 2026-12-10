@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.opinioncompass'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.example.opinioncompass'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity:1.13.0'
+}
+
+abstract class CopyCompassModel extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getModel()
+
+    @OutputDirectory
+    abstract DirectoryProperty getAssetDirectory()
+
+    @TaskAction
+    void copyModel() {
+        def output = assetDirectory.get().asFile.toPath().resolve(model.get().asFile.name)
+        java.nio.file.Files.createDirectories(output.parent)
+        java.nio.file.Files.copy(model.get().asFile.toPath(), output,
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def task = tasks.register("copy${variant.name.capitalize()}CompassModel", CopyCompassModel) {
+        model.set(rootProject.layout.projectDirectory.file('ideology-reference.zh-CN.json'))
+        assetDirectory.set(layout.buildDirectory.dir("generated/modelAssets/${variant.name}"))
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(task) { it.assetDirectory }
+}
